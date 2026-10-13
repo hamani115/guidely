@@ -82,3 +82,30 @@ def save_uploaded_pdf(
         "size_bytes": (destination.stat().st_size),
         "pages": page_count,
     }
+
+
+def delete_document(
+    filename: str,
+) -> dict:
+    if not filename:
+        raise ValueError("Document filename is required")
+
+    safe_filename = Path(filename).name
+
+    if safe_filename != filename:
+        raise ValueError("Invalid document filename")
+
+    if Path(safe_filename).suffix.lower() != ".pdf":
+        raise ValueError("Only PDF documents can be deleted")
+
+    document_path = DOCUMENTS_DIRECTORY / safe_filename
+
+    if not document_path.exists():
+        raise FileNotFoundError(f"Document '{safe_filename}' " "was not found")
+
+    document_path.unlink()
+
+    return {
+        "filename": safe_filename,
+        "deleted": True,
+    }

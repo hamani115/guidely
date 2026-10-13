@@ -13,15 +13,16 @@ from api.schemas import (
     QuestionRequest,
     QuestionResponse,
     ReindexResponse,
-)
-  
-from services.rag import ask_guidely
-from services.documents import (
-    list_documents,
-    save_uploaded_pdf,
+    DocumentDeleteResponse,
 )
 
 from services.indexing import build_index
+from services.rag import ask_guidely
+from services.documents import (
+    delete_document,
+    list_documents,
+    save_uploaded_pdf,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -159,3 +160,39 @@ def reindex_documents():
             status_code=500,
             detail=("The document index could " "not be rebuilt."),
         )
+
+
+@router.delete(
+    "/documents/{filename}",
+    response_model=DocumentDeleteResponse,
+)
+def remove_document(
+    filename: str,
+):
+    try:
+        result = delete_document(filename)
+
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error),
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        )
+
+    except Exception:
+        logger.exception("Failed to delete document")
+
+        raise HTTPException(
+            status_code=500,
+            detail=("The document could not " "be deleted."),
+        )
+
+    return {
+        **result,
+        "reindex_required": True,
+    }

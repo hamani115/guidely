@@ -28,5 +28,11 @@
     "chunk_count": 46,
     "chunks_file": "Science.chunks.json",
     "embeddings_file": "Science.embeddings.npy"
+  },
+  "Guidely-Frontend-Test.pdf": {
+    "signature": "c2816916672d6d78621c3068004bd9627c35998fd466a403831f75cd8b92a7d0",
+    "chunk_count": 46,
+    "chunks_file": "Guidely-Frontend-Test.chunks.json",
+    "embeddings_file": "Guidely-Frontend-Test.embeddings.npy"
   }
 }

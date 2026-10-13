@@ -54,3 +54,9 @@ class ReindexResponse(BaseModel):
     cache_hit_rate: float
     index_path: str
     metadata_path: str
+
+
+class DocumentDeleteResponse(BaseModel):
+    filename: str
+    deleted: bool
+    reindex_required: bool
