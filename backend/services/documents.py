@@ -7,7 +7,6 @@ import pymupdf
 
 DOCUMENTS_DIRECTORY = Path("data/sample-docs")
 
-
 def list_documents() -> list[dict]:
     if not DOCUMENTS_DIRECTORY.exists():
         return []

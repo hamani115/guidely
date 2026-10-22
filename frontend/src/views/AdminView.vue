@@ -1,12 +1,7 @@
 <template>
   <main class="admin-page">
     <section class="hero">
-      <h2>Document Administration</h2>
-
-      <p>
-        Manage the documents available to Guidely and rebuild the search index when documents
-        change.
-      </p>
+      <h2>Documents Administration</h2>
     </section>
 
     <p v-if="message" class="success-message">
@@ -22,7 +17,7 @@
         <div>
           <h3>Documents</h3>
 
-          <p>PDFs currently available to Guidely.</p>
+          <p>Documents currently available to Guidely</p>
         </div>
 
         <span class="document-count">
@@ -58,11 +53,10 @@
     </section>
 
     <section class="admin-card">
-      <h3>Upload PDF</h3>
+      <h3>Upload Document</h3>
 
       <p class="section-description">
-        Add a new document to Guidely. After uploading, rebuild the index before searching the new
-        document.
+        Add a new PDF, TXT, or DOCX document to Guidely (Re-index the documents before searching the new uploaded content)
       </p>
 
       <div class="upload-controls">
@@ -75,7 +69,7 @@
         />
 
         <button type="button" :disabled="uploading || !selectedFile" @click="uploadDocument">
-          {{ uploading ? 'Uploading...' : 'Upload PDF' }}
+          {{ uploading ? 'Uploading...' : 'Upload Document' }}
         </button>
       </div>
     </section>
@@ -85,7 +79,7 @@
         <div>
           <h3>Search Index</h3>
 
-          <p>Rebuild the FAISS index using the current documents.</p>
+          <p>Rebuild the FAISS index using the current documents</p>
         </div>
 
         <span v-if="reindexRequired" class="warning-badge"> Re-index required </span>
@@ -147,6 +141,80 @@
         </dl>
       </div>
     </section>
+
+    <section class="admin-card">
+      <div class="section-heading">
+        <div>
+          <h3>Query Metrics</h3>
+
+          <p>Performance and error statistics recorded by Guidely</p>
+        </div>
+
+        <button type="button" :disabled="loadingMetrics" @click="loadMetrics">
+          {{ loadingMetrics ? 'Refreshing...' : 'Refresh Metrics' }}
+        </button>
+      </div>
+
+      <p v-if="!metrics && loadingMetrics">Loading metrics...</p>
+
+      <div v-if="metrics" class="metrics-grid">
+        <div>
+          <span>Total queries</span>
+          <strong>
+            {{ metrics.total_queries }}
+          </strong>
+        </div>
+
+        <div>
+          <span>Successful</span>
+          <strong>
+            {{ metrics.successful_queries }}
+          </strong>
+        </div>
+
+        <div>
+          <span>Failed</span>
+          <strong>
+            {{ metrics.failed_queries }}
+          </strong>
+        </div>
+
+        <div>
+          <span>No results</span>
+          <strong>
+            {{ metrics.no_result_queries }}
+          </strong>
+        </div>
+
+        <div>
+          <span>Median latency</span>
+          <strong>
+            {{ formatLatency(metrics.median_latency_ms) }}
+          </strong>
+        </div>
+
+        <div>
+          <span>P95 latency</span>
+          <strong>
+            {{ formatLatency(metrics.p95_latency_ms) }}
+          </strong>
+        </div>
+      </div>
+
+      <div v-if="metrics && Object.keys(metrics.error_counts).length" class="error-summary">
+        <h4>Error Counts</h4>
+
+        <div v-for="(count, type) in metrics.error_counts" :key="type" class="error-count-row">
+          <span>
+            {{ type }}
+          </span>
+
+          <strong>
+            {{ count }}
+          </strong>
+        </div>
+      </div>
+    </section>
   </main>
 </template>
 
@@ -169,6 +237,9 @@ const error = ref('')
 
 const reindexRequired = ref(false)
 const reindexResult = ref(null)
+
+const metrics = ref(null)
+const loadingMetrics = ref(false)
 
 async function loadDocuments() {
   loadingDocuments.value = true
@@ -325,6 +396,42 @@ async function reindexDocuments() {
   }
 }
 
+async function loadMetrics() {
+  loadingMetrics.value = true
+
+  error.value = ''
+
+  try {
+    const response = await fetch('/api/metrics')
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.detail || 'Could not load metrics.')
+    }
+
+    metrics.value = data
+  } catch (requestError) {
+    error.value = requestError.message || 'Could not load metrics.'
+  } finally {
+    loadingMetrics.value = false
+  }
+}
+
+function formatLatency(milliseconds) {
+  if (milliseconds === null) {
+    return 'No data'
+  }
+
+  if (milliseconds < 1000) {
+    return `${milliseconds.toFixed(0)} ms`
+  }
+
+  const seconds = milliseconds / 1000
+
+  return `${seconds.toFixed(2)} s`
+}
+
 function formatFileSize(bytes) {
   const megabytes = bytes / (1024 * 1024)
 
@@ -333,5 +440,6 @@ function formatFileSize(bytes) {
 
 onMounted(() => {
   loadDocuments()
+  loadMetrics()
 })
 </script>

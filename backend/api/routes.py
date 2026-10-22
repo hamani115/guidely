@@ -1,4 +1,5 @@
 import logging
+from time import perf_counter
 
 from fastapi import (
     APIRouter,
@@ -14,14 +15,19 @@ from api.schemas import (
     QuestionResponse,
     ReindexResponse,
     DocumentDeleteResponse,
+    MetricsResponse,
 )
 
-from services.indexing import build_index
 from services.rag import ask_guidely
 from services.documents import (
     delete_document,
     list_documents,
     save_uploaded_pdf,
+)
+from services.indexing import build_index
+from services.metrics import (
+    get_metrics_summary,
+    log_query_metric,
 )
 
 logger = logging.getLogger(__name__)
@@ -44,21 +50,61 @@ def health():
 def ask_question(
     request: QuestionRequest,
 ):
+    start_time = perf_counter()
+
     question = request.question.strip()
 
     if not question:
+        latency_ms = (perf_counter() - start_time) * 1000
+
+        log_query_metric(
+            latency_ms=latency_ms,
+            status="error",
+            http_status=400,
+            k=request.k,
+            source_count=0,
+            error_type="empty_query",
+        )
+
         raise HTTPException(
             status_code=400,
             detail="Question cannot be empty",
         )
 
     try:
-        return ask_guidely(
+        result = ask_guidely(
             question,
             k=request.k,
         )
 
-    except FileNotFoundError:
+        latency_ms = (perf_counter() - start_time) * 1000
+
+        source_count = len(result["sources"])
+
+        status = "success" if source_count > 0 else "no_results"
+
+        log_query_metric(
+            latency_ms=latency_ms,
+            status=status,
+            http_status=200,
+            k=request.k,
+            source_count=source_count,
+        )
+
+        return result
+
+    except FileNotFoundError as error:
+        latency_ms = (perf_counter() - start_time) * 1000
+
+        log_query_metric(
+            latency_ms=latency_ms,
+            status="error",
+            http_status=503,
+            k=request.k,
+            source_count=0,
+            error_type=type(error).__name__,
+        )
+
         logger.exception("Guidely index files are missing")
 
         raise HTTPException(
@@ -69,12 +115,23 @@ def ask_question(
             ),
         )
 
-    except Exception:
+    except Exception as error:
+        latency_ms = (perf_counter() - start_time) * 1000
+
+        log_query_metric(
+            latency_ms=latency_ms,
+            status="error",
+            http_status=503,
+            k=request.k,
+            source_count=0,
+            error_type=type(error).__name__,
+        )
+
         logger.exception("Failed to answer question")
 
         raise HTTPException(
             status_code=503,
-            detail=("Guidely could not complete the request."),
+            detail=("Guidely could not complete " "the request."),
         )
 
 
@@ -196,3 +253,11 @@ def remove_document(
         **result,
         "reindex_required": True,
     }
+
+
+@router.get(
+    "/metrics",
+    response_model=MetricsResponse,
+)
+def get_metrics():
+    return get_metrics_summary()

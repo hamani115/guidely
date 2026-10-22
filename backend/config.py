@@ -1,10 +1,66 @@
-EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+import os
+from pathlib import Path
 
-LLM_MODEL_NAME = "qwen2.5:3b-instruct"
+from dotenv import load_dotenv
 
-CHUNK_MAX_TOKENS = 180
-CHUNK_OVERLAP_TOKENS = 30
-CONTEXT_TOKENS = 40
+BASE_DIR = Path(__file__).resolve().parent
 
-# logic version for different embed models
-CACHE_VERSION = 2
+load_dotenv(BASE_DIR / ".env")
+
+
+EMBEDDING_MODEL_NAME = os.getenv(
+    "EMBEDDING_MODEL_NAME",
+    "sentence-transformers/all-MiniLM-L6-v2",
+)
+
+LLM_MODEL_NAME = os.getenv(
+    "LLM_MODEL_NAME",
+    "qwen2.5:3b-instruct",
+)
+
+
+CHUNK_MAX_TOKENS = int(
+    os.getenv(
+        "CHUNK_MAX_TOKENS",
+        "180",
+    )
+)
+
+CHUNK_OVERLAP_TOKENS = int(
+    os.getenv(
+        "CHUNK_OVERLAP_TOKENS",
+        "30",
+    )
+)
+
+CONTEXT_TOKENS = int(
+    os.getenv(
+        "CONTEXT_TOKENS",
+        "40",
+    )
+)
+
+
+MIN_RELEVANCE_SCORE = float(
+    os.getenv(
+        "MIN_RELEVANCE_SCORE",
+        "0.35",
+    )
+)
+
+MIN_ANSWER_REFERENCE_COVERAGE = float(
+    os.getenv(
+        "MIN_ANSWER_REFERENCE_COVERAGE",
+        "0.90",
+    )
+)
+
+
+# Logic version used to invalidate cached embeddings
+# when indexing/chunking behavior changes.
+CACHE_VERSION = int(
+    os.getenv(
+        "CACHE_VERSION",
+        "2",
+    )
+)

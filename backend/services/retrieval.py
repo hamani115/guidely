@@ -5,6 +5,8 @@ from services.embeddings import embed_query
 from services.vector_store import load_index, search_index
 from services.reranker import rerank_results
 
+from config import MIN_RELEVANCE_SCORE
+
 INDEX_PATH = Path("data/index/guidely.index")
 METADATA_PATH = Path("data/index/metadata.json")
 
@@ -85,9 +87,16 @@ def search_documents(
             }
         )
 
+    relevant_results = [
+        result for result in results if result["score"] >= MIN_RELEVANCE_SCORE
+    ]
+
+    if not relevant_results:
+        return []
+
     reranked_results = rerank_results(
         query,
-        results,
+        relevant_results,
     )
 
     return reranked_results[:k]

@@ -60,3 +60,17 @@ class DocumentDeleteResponse(BaseModel):
     filename: str
     deleted: bool
     reindex_required: bool
+
+
+class MetricsResponse(BaseModel):
+    total_queries: int
+    successful_queries: int
+    failed_queries: int
+    no_result_queries: int
+
+    latency_samples: int
+
+    median_latency_ms: float | None
+    p95_latency_ms: float | None
+
+    error_counts: dict[str, int]

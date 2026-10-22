@@ -4,8 +4,7 @@
       <h2>Ask Guidely</h2>
 
       <p>
-        Ask a question about the indexed university documents. Guidely will answer using the
-        retrieved sources.
+        Ask a question about the indexed university documents
       </p>
     </section>
 
@@ -17,7 +16,7 @@
           id="question"
           v-model="question"
           rows="4"
-          placeholder="Example: What are the objectives of the Master of Science in Cybersecurity program?"
+          placeholder="Example: What are the documents indexed currently?"
           :disabled="loading"
         />
 

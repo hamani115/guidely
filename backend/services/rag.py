@@ -1,5 +1,19 @@
-from services.llm import generate_answer
-from services.retrieval import search_documents
+from config import (
+    MIN_ANSWER_REFERENCE_COVERAGE,
+)
+
+from services.citations import (
+    calculate_reference_coverage,
+)
+
+from services.llm import (
+    generate_answer,
+    repair_answer_citations,
+)
+
+from services.retrieval import (
+    search_documents,
+)
 
 
 def ask_guidely(
@@ -28,6 +42,18 @@ def ask_guidely(
         question,
         sources,
     )
+
+    reference_coverage = calculate_reference_coverage(
+        answer,
+        source_count=len(sources),
+    )
+
+    if reference_coverage < MIN_ANSWER_REFERENCE_COVERAGE:
+        answer = repair_answer_citations(
+            question,
+            answer,
+            sources,
+        )
 
     return {
         "answer": answer,

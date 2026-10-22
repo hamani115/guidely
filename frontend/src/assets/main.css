@@ -470,3 +470,57 @@ button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+
+  gap: 1rem;
+
+  margin-top: 1rem;
+}
+
+.metrics-grid div {
+  display: flex;
+  flex-direction: column;
+
+  gap: 0.25rem;
+
+  background: #f9fafb;
+
+  border-radius: 8px;
+
+  padding: 1rem;
+}
+
+.metrics-grid span {
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+.metrics-grid strong {
+  font-size: 1.1rem;
+}
+
+.error-summary {
+  margin-top: 1.5rem;
+}
+
+.error-summary h4 {
+  margin-bottom: 0.75rem;
+}
+
+.error-count-row {
+  display: flex;
+  justify-content: space-between;
+
+  padding: 0.75rem 0;
+
+  border-bottom: 1px solid #e5e7eb;
+}
+
+@media (max-width: 600px) {
+  .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}

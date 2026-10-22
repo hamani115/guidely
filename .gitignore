@@ -2,5 +2,11 @@ temp/
 .venv/
 __pycache__/
 
+# Local environment configuration
+.env
+
 # Generated vector index
-backend/data/index/ 
+backend/data/index/
+
+# Runtime metrics
+backend/data/metrics/
