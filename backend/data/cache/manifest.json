@@ -34,5 +34,41 @@
     "chunk_count": 46,
     "chunks_file": "Guidely-Frontend-Test.chunks.json",
     "embeddings_file": "Guidely-Frontend-Test.embeddings.npy"
+  },
+  "Employee-Training-Guide.docx": {
+    "signature": "32fa100505df29436f1e9d5edb4841d36dde89312b70bceb42560b2ec6b229ca",
+    "chunk_count": 2,
+    "chunks_file": "Employee-Training-Guide.chunks.json",
+    "embeddings_file": "Employee-Training-Guide.embeddings.npy"
+  },
+  "Remote-Work-Policy.txt": {
+    "signature": "3eb340095ca570a49bab2c351f22824e06b86bc760b7a1609bf534e3d30762c4",
+    "chunk_count": 1,
+    "chunks_file": "Remote-Work-Policy.chunks.json",
+    "embeddings_file": "Remote-Work-Policy.embeddings.npy"
+  },
+  "UI-Test.docx": {
+    "signature": "32fa100505df29436f1e9d5edb4841d36dde89312b70bceb42560b2ec6b229ca",
+    "chunk_count": 2,
+    "chunks_file": "UI-Test_docx.chunks.json",
+    "embeddings_file": "UI-Test_docx.embeddings.npy"
+  },
+  "UI-Test.txt": {
+    "signature": "3eb340095ca570a49bab2c351f22824e06b86bc760b7a1609bf534e3d30762c4",
+    "chunk_count": 1,
+    "chunks_file": "UI-Test_txt.chunks.json",
+    "embeddings_file": "UI-Test_txt.embeddings.npy"
+  },
+  "frankenstein.txt": {
+    "signature": "c4d4293546c62e2be4c827733dfe3f80fe069e98bf894fb77ec0478fb8212894",
+    "chunk_count": 615,
+    "chunks_file": "frankenstein_txt.chunks.json",
+    "embeddings_file": "frankenstein_txt.embeddings.npy"
+  },
+  "conference-template-a4(2).docx": {
+    "signature": "faa8e84ed80777025e25407035005b616329f9ca040f024a4238e6d6e8ce0dfd",
+    "chunk_count": 29,
+    "chunks_file": "conference-template-a4(2)_docx.chunks.json",
+    "embeddings_file": "conference-template-a4(2)_docx.embeddings.npy"
   }
 }

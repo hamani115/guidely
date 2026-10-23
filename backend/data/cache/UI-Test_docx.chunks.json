@@ -1,0 +1,28 @@
+[
+  {
+    "source": "UI-Test.docx",
+    "page": 1,
+    "title": "Employee Training Guide",
+    "section": "Annual Training Requirement",
+    "heading_path": [
+      "Employee Training Guide",
+      "Annual Training Requirement"
+    ],
+    "chunk_index": 0,
+    "text": "Annual Training Requirement\nEvery employee must complete at least 12 hours of professional training each year.",
+    "embedding_text": "Document hierarchy:\nEmployee Training Guide > Annual Training Requirement\n\nAnnual Training Requirement\nEvery employee must complete at least 12 hours of professional training each year."
+  },
+  {
+    "source": "UI-Test.docx",
+    "page": 1,
+    "title": "Employee Training Guide",
+    "section": "Training Approval",
+    "heading_path": [
+      "Employee Training Guide",
+      "Training Approval"
+    ],
+    "chunk_index": 1,
+    "text": "Training Approval\nExternal training courses require approval from the employee's department manager.",
+    "embedding_text": "Document hierarchy:\nEmployee Training Guide > Training Approval\n\nTraining Approval\nExternal training courses require approval from the employee's department manager."
+  }
+]

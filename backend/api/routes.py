@@ -22,7 +22,7 @@ from services.rag import ask_guidely
 from services.documents import (
     delete_document,
     list_documents,
-    save_uploaded_pdf,
+    save_uploaded_document,
 )
 from services.indexing import build_index
 from services.metrics import (
@@ -163,7 +163,7 @@ def upload_document(
         )
 
     try:
-        document = save_uploaded_pdf(
+        document = save_uploaded_document(
             file.filename,
             file.file,
         )

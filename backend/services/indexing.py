@@ -12,7 +12,12 @@ from services.cache import (
 )
 from services.chunker import chunk_pages
 from services.embeddings import embed_texts
-from services.parser import extract_pdf_pages
+from services.documents import (
+    SUPPORTED_DOCUMENT_EXTENSIONS,
+)
+from services.parser import (
+    extract_document_pages,
+)
 from services.vector_store import (
     create_index,
     save_index,
@@ -32,10 +37,14 @@ def build_index(verbose: bool = True) -> dict:
         if verbose:
             print(message)
 
-    pdf_files = sorted(DOCUMENTS_DIRECTORY.glob("*.pdf"))
+    document_files = sorted(
+        path
+        for path in DOCUMENTS_DIRECTORY.iterdir()
+        if (path.is_file() and path.suffix.lower() in SUPPORTED_DOCUMENT_EXTENSIONS)
+    )
 
-    if not pdf_files:
-        raise RuntimeError("No PDF files found in " f"{DOCUMENTS_DIRECTORY}")
+    if not document_files:
+        raise RuntimeError("No supported documents found in " f"{DOCUMENTS_DIRECTORY}")
 
     manifest = load_manifest()
 
@@ -45,13 +54,13 @@ def build_index(verbose: bool = True) -> dict:
     cached_embeddings_count = 0
     new_embeddings_count = 0
 
-    for pdf_path in pdf_files:
-        log(f"\nProcessing " f"{pdf_path.name}...")
+    for document_path in document_files:
+        log(f"\nProcessing " f"{document_path.name}...")
 
-        signature = calculate_cache_signature(pdf_path)
+        signature = calculate_cache_signature(document_path)
 
         cached = load_document_cache(
-            pdf_path,
+            document_path,
             signature,
             manifest,
         )
@@ -67,7 +76,7 @@ def build_index(verbose: bool = True) -> dict:
         else:
             log("  Cache: MISS")
 
-            pages = extract_pdf_pages(pdf_path)
+            pages = extract_document_pages(document_path)
 
             chunks = chunk_pages(pages)
 
@@ -76,7 +85,7 @@ def build_index(verbose: bool = True) -> dict:
             embeddings = embed_texts(texts)
 
             save_document_cache(
-                pdf_path,
+                document_path,
                 signature,
                 chunks,
                 embeddings,
@@ -151,7 +160,7 @@ def build_index(verbose: bool = True) -> dict:
     log("  Cache hit rate: " f"{cache_hit_rate:.1f}%")
 
     return {
-        "documents_processed": len(pdf_files),
+        "documents_processed": len(document_files),
         "total_chunks": len(all_chunks),
         "vectors_stored": int(index.ntotal),
         "embedding_dimension": int(embeddings.shape[1]),

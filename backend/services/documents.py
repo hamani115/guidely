@@ -1,19 +1,38 @@
 from pathlib import Path
 import shutil
-from pathlib import Path
 from typing import BinaryIO
 
 import pymupdf
+from docx import Document
 
 DOCUMENTS_DIRECTORY = Path("data/sample-docs")
 
-def list_documents() -> list[dict]:
-    if not DOCUMENTS_DIRECTORY.exists():
-        return []
+SUPPORTED_DOCUMENT_EXTENSIONS = {
+    ".pdf",
+    ".txt",
+    ".docx",
+}
 
+
+def validate_document_extension(filename: str) -> str:
+    extension = Path(filename).suffix.lower()
+
+    if extension not in SUPPORTED_DOCUMENT_EXTENSIONS:
+        raise ValueError("Only PDF, TXT, and DOCX files are supported")
+
+    return extension
+
+
+def list_documents() -> list[dict]:
     documents = []
 
-    for path in sorted(DOCUMENTS_DIRECTORY.glob("*.pdf")):
+    for path in sorted(DOCUMENTS_DIRECTORY.iterdir()):
+        if not path.is_file():
+            continue
+
+        if path.suffix.lower() not in SUPPORTED_DOCUMENT_EXTENSIONS:
+            continue
+
         documents.append(
             {
                 "filename": path.name,
@@ -24,17 +43,16 @@ def list_documents() -> list[dict]:
     return documents
 
 
-def save_uploaded_pdf(
+def save_uploaded_document(
     filename: str,
     file_object: BinaryIO,
 ) -> dict:
     safe_filename = Path(filename).name
 
     if not safe_filename:
-        raise ValueError("Uploaded file must have a filename")
+        raise ValueError("Uploaded file must have " "a filename")
 
-    if Path(safe_filename).suffix.lower() != ".pdf":
-        raise ValueError("Only PDF files are supported")
+    extension = validate_document_extension(safe_filename)
 
     DOCUMENTS_DIRECTORY.mkdir(
         parents=True,
@@ -55,18 +73,49 @@ def save_uploaded_pdf(
                 output,
             )
 
-        try:
-            document = pymupdf.open(temporary_path)
+        page_count = 1
 
-            page_count = document.page_count
+        if extension == ".pdf":
+            try:
+                pdf_document = pymupdf.open(temporary_path)
 
-            document.close()
+                page_count = pdf_document.page_count
 
-        except Exception as error:
-            raise ValueError("The uploaded file is not " "a valid PDF") from error
+                pdf_document.close()
 
-        if page_count <= 0:
-            raise ValueError("The uploaded PDF contains " "no pages")
+            except Exception as error:
+                raise ValueError("The uploaded file is not " "a valid PDF") from error
+
+            if page_count <= 0:
+                raise ValueError("The uploaded PDF contains " "no pages")
+
+        elif extension == ".txt":
+            try:
+                text = temporary_path.read_text(encoding="utf-8-sig")
+
+            except UnicodeDecodeError as error:
+                raise ValueError(
+                    "The uploaded TXT file is not " "valid UTF-8 text"
+                ) from error
+
+            if not text.strip():
+                raise ValueError("The uploaded TXT file is empty")
+
+        elif extension == ".docx":
+            try:
+                docx_document = Document(temporary_path)
+
+            except Exception as error:
+                raise ValueError(
+                    "The uploaded file is not " "a valid DOCX document"
+                ) from error
+
+            has_content = any(
+                paragraph.text.strip() for paragraph in docx_document.paragraphs
+            )
+
+            if not has_content:
+                raise ValueError("The uploaded DOCX document " "is empty")
 
         temporary_path.replace(destination)
 
@@ -83,9 +132,7 @@ def save_uploaded_pdf(
     }
 
 
-def delete_document(
-    filename: str,
-) -> dict:
+def delete_document(filename: str) -> dict:
     if not filename:
         raise ValueError("Document filename is required")
 
@@ -94,8 +141,7 @@ def delete_document(
     if safe_filename != filename:
         raise ValueError("Invalid document filename")
 
-    if Path(safe_filename).suffix.lower() != ".pdf":
-        raise ValueError("Only PDF documents can be deleted")
+    validate_document_extension(safe_filename)
 
     document_path = DOCUMENTS_DIRECTORY / safe_filename
 

@@ -68,16 +68,17 @@ def save_manifest(manifest: dict) -> None:
         )
 
 
-def get_cache_paths(
-    file_path: Path,
-) -> tuple[Path, Path]:
-    stem = file_path.stem
+def get_cache_paths(file_path: Path) -> tuple[Path, Path]:
+    cache_name = file_path.name.replace(".", "_")
 
-    chunks_path = CACHE_DIRECTORY / f"{stem}.chunks.json"
+    chunks_path = CACHE_DIRECTORY / f"{cache_name}.chunks.json"
 
-    embeddings_path = CACHE_DIRECTORY / f"{stem}.embeddings.npy"
+    embeddings_path = CACHE_DIRECTORY / f"{cache_name}.embeddings.npy"
 
-    return chunks_path, embeddings_path
+    return (
+        chunks_path,
+        embeddings_path,
+    )
 
 
 def save_document_cache(

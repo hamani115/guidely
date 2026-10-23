@@ -56,14 +56,15 @@
       <h3>Upload Document</h3>
 
       <p class="section-description">
-        Add a new PDF, TXT, or DOCX document to Guidely (Re-index the documents before searching the new uploaded content)
+        Add a new PDF, TXT, or DOCX document to Guidely (Re-index the documents before searching the
+        new uploaded content)
       </p>
 
       <div class="upload-controls">
         <input
           ref="fileInput"
           type="file"
-          accept=".pdf,application/pdf"
+          accept=".pdf,.txt,.docx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           :disabled="uploading"
           @change="handleFileChange"
         />
@@ -270,15 +271,31 @@ function handleFileChange(event) {
     return
   }
 
-  selectedFile.value = files[0]
+  const file = files[0]
 
   message.value = ''
   error.value = ''
+
+  const extension = file.name.split('.').pop().toLowerCase()
+
+  const supportedExtensions = ['pdf', 'txt', 'docx']
+
+  if (!supportedExtensions.includes(extension)) {
+    selectedFile.value = null
+
+    error.value = 'Only PDF, TXT, and DOCX files are supported.'
+
+    event.target.value = ''
+
+    return
+  }
+
+  selectedFile.value = file
 }
 
 async function uploadDocument() {
   if (!selectedFile.value) {
-    error.value = 'Please choose a PDF file.'
+    error.value = 'Please choose a PDF, TXT, or DOCX document.'
 
     return
   }
@@ -433,7 +450,13 @@ function formatLatency(milliseconds) {
 }
 
 function formatFileSize(bytes) {
-  const megabytes = bytes / (1024 * 1024)
+  const kilobytes = bytes / 1024
+
+  if (kilobytes < 1024) {
+    return `${kilobytes.toFixed(2)} KB`
+  }
+
+  const megabytes = kilobytes / 1024
 
   return `${megabytes.toFixed(2)} MB`
 }

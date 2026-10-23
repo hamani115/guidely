@@ -1,12 +1,12 @@
 from collections import defaultdict
 from pathlib import Path
+from docx import Document
 
 import pymupdf
 
 
-def extract_pdf_pages(
-    pdf_path: Path,
-) -> list[dict]:
+def extract_pdf_pages(pdf_path: Path) -> list[dict]:
+
     document = pymupdf.open(pdf_path)
 
     raw_pages = []
@@ -133,20 +133,128 @@ def extract_pdf_pages(
     return pages
 
 
-def detect_body_font_size(
-    lines: list[dict],
-) -> float:
+def extract_txt_pages(txt_path: Path) -> list[dict]:
+
+    text = txt_path.read_text(encoding="utf-8-sig").strip()
+
+    if not text:
+        raise ValueError("TXT document is empty")
+
+    elements = []
+
+    for line in text.splitlines():
+        line = line.strip()
+
+        if not line:
+            continue
+
+        elements.append(
+            {
+                "type": "text",
+                "level": None,
+                "text": line,
+                "metadata": {},
+            }
+        )
+
+    return [
+        {
+            "source": txt_path.name,
+            "page": 1,
+            "text": text,
+            "elements": elements,
+        }
+    ]
+
+
+def extract_docx_pages(docx_path: Path) -> list[dict]:
+
+    document = Document(docx_path)
+
+    elements = []
+    text_parts = []
+
+    for paragraph in document.paragraphs:
+        text = paragraph.text.strip()
+
+        if not text:
+            continue
+
+        style_name = paragraph.style.name if paragraph.style else ""
+
+        if style_name.startswith("Heading"):
+            try:
+                level = int(style_name.split()[-1])
+            except ValueError:
+                level = 1
+
+            elements.append(
+                {
+                    "type": "heading",
+                    "level": level,
+                    "text": text,
+                    "metadata": {
+                        "style": style_name,
+                    },
+                }
+            )
+
+        else:
+            elements.append(
+                {
+                    "type": "text",
+                    "level": None,
+                    "text": text,
+                    "metadata": {
+                        "style": style_name,
+                    },
+                }
+            )
+
+        text_parts.append(text)
+
+    full_text = "\n".join(text_parts).strip()
+
+    if not full_text:
+        raise ValueError("DOCX document is empty")
+
+    return [
+        {
+            "source": docx_path.name,
+            "page": 1,
+            "text": full_text,
+            "elements": elements,
+        }
+    ]
+
+
+def extract_document_pages(document_path: Path) -> list[dict]:
+
+    extension = document_path.suffix.lower()
+
+    if extension == ".pdf":
+        return extract_pdf_pages(document_path)
+
+    if extension == ".txt":
+        return extract_txt_pages(document_path)
+
+    if extension == ".docx":
+        return extract_docx_pages(document_path)
+
+    raise ValueError(f"Unsupported document type: " f"{extension}")
+
+
+def detect_body_font_size(lines: list[dict]) -> float:
+
     size_weights = defaultdict(int)
 
     for line in lines:
-        # Bold text is more likely to be structural,
-        # so don't use it when estimating body size.
+
         if line["bold"]:
             continue
 
         alphabetic_characters = sum(character.isalpha() for character in line["text"])
 
-        # Ignore page numbers, symbols, etc.
         if alphabetic_characters < 3:
             continue
 
@@ -161,26 +269,20 @@ def detect_body_font_size(
     )
 
 
-def is_heading(
-    line: dict,
-    body_font_size: float,
-) -> bool:
+def is_heading(line: dict, body_font_size: float) -> bool:
+
     font_size = line["font_size"]
     is_bold = line["bold"]
 
-    # Bold text at normal body size or larger.
     bold_heading = is_bold and font_size >= body_font_size
 
-    # Text substantially larger than normal body
-    # text can also be a heading even if not bold.
     large_heading = font_size >= body_font_size + 2.0
 
     return bold_heading or large_heading
 
 
-def merge_adjacent_headings(
-    elements: list[dict],
-) -> list[dict]:
+def merge_adjacent_headings(elements: list[dict]) -> list[dict]:
+
     if not elements:
         return []
 
@@ -252,10 +354,8 @@ def merge_adjacent_headings(
     return merged
 
 
-def get_heading_level(
-    line: dict,
-    body_font_size: float,
-) -> int | None:
+def get_heading_level(line: dict, body_font_size: float) -> int | None:
+    
     if not is_heading(
         line,
         body_font_size,
@@ -264,11 +364,7 @@ def get_heading_level(
 
     font_size = line["font_size"]
 
-    # Significantly larger than body text:
-    # document/program/title-level heading.
     if font_size >= body_font_size + 2.0:
         return 1
 
-    # Bold text at normal body size:
-    # section-level heading.
     return 2
