@@ -56,11 +56,10 @@ MIN_ANSWER_REFERENCE_COVERAGE = float(
 )
 
 
-# Logic version used to invalidate cached embeddings
-# when indexing/chunking behavior changes.
+# Logic version used to invalidate cached embeddings when indexing/chunking behavior changes.
 CACHE_VERSION = int(
     os.getenv(
         "CACHE_VERSION",
-        "2",
+        "3",
     )
 )

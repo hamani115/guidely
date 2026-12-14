@@ -69,7 +69,7 @@ def save_manifest(manifest: dict) -> None:
 
 
 def get_cache_paths(file_path: Path) -> tuple[Path, Path]:
-    cache_name = file_path.name.replace(".", "_")
+    cache_name = file_path.name
 
     chunks_path = CACHE_DIRECTORY / f"{cache_name}.chunks.json"
 
@@ -132,9 +132,13 @@ def load_document_cache(
     if entry["signature"] != signature:
         return None
 
-    chunks_path = CACHE_DIRECTORY / entry["chunks_file"]
+    chunks_path, embeddings_path = get_cache_paths(file_path)
 
-    embeddings_path = CACHE_DIRECTORY / entry["embeddings_file"]
+    if entry["chunks_file"] != chunks_path.name:
+        return None
+
+    if entry["embeddings_file"] != embeddings_path.name:
+        return None
 
     if not chunks_path.exists():
         return None

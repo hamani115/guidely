@@ -3,7 +3,11 @@ import shutil
 from typing import BinaryIO
 
 import pymupdf
-from docx import Document
+
+from services.parser import (
+    EmptyDocxError,
+    extract_docx_pages,
+)
 
 DOCUMENTS_DIRECTORY = Path("data/sample-docs")
 
@@ -103,19 +107,18 @@ def save_uploaded_document(
 
         elif extension == ".docx":
             try:
-                docx_document = Document(temporary_path)
+                extract_docx_pages(temporary_path)
+
+            except EmptyDocxError as error:
+                raise ValueError(
+                    "The uploaded DOCX document is empty"
+                ) from error
 
             except Exception as error:
                 raise ValueError(
-                    "The uploaded file is not " "a valid DOCX document"
+                    "The uploaded DOCX file could not be read. "
+                    "It may be corrupted or use an unsupported Word format."
                 ) from error
-
-            has_content = any(
-                paragraph.text.strip() for paragraph in docx_document.paragraphs
-            )
-
-            if not has_content:
-                raise ValueError("The uploaded DOCX document " "is empty")
 
         temporary_path.replace(destination)
 

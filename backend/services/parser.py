@@ -1,8 +1,13 @@
 from collections import defaultdict
 from pathlib import Path
 from docx import Document
+from docx.table import Table
+from docx.text.paragraph import Paragraph
 
 import pymupdf
+
+class EmptyDocxError(ValueError):
+    pass
 
 
 def extract_pdf_pages(pdf_path: Path) -> list[dict]:
@@ -174,49 +179,88 @@ def extract_docx_pages(docx_path: Path) -> list[dict]:
     elements = []
     text_parts = []
 
-    for paragraph in document.paragraphs:
-        text = paragraph.text.strip()
+    table_number = 0
 
-        if not text:
-            continue
+    for item in document.iter_inner_content():
 
-        style_name = paragraph.style.name if paragraph.style else ""
+        if isinstance(item, Paragraph):
 
-        if style_name.startswith("Heading"):
-            try:
-                level = int(style_name.split()[-1])
-            except ValueError:
-                level = 1
+            text = item.text.strip()
 
-            elements.append(
-                {
-                    "type": "heading",
-                    "level": level,
-                    "text": text,
-                    "metadata": {
-                        "style": style_name,
-                    },
-                }
-            )
+            if not text:
+                continue
 
-        else:
-            elements.append(
-                {
-                    "type": "text",
-                    "level": None,
-                    "text": text,
-                    "metadata": {
-                        "style": style_name,
-                    },
-                }
-            )
+            style_name = item.style.name if item.style else ""
 
-        text_parts.append(text)
+            if style_name.startswith("Heading"):
+                try:
+                    level = int(style_name.split()[-1])
+                except ValueError:
+                    level = 1
+
+                elements.append(
+                    {
+                        "type": "heading",
+                        "level": level,
+                        "text": text,
+                        "metadata": {
+                            "style": style_name,
+                        },
+                    }
+                )
+
+            else:
+                elements.append(
+                    {
+                        "type": "text",
+                        "level": None,
+                        "text": text,
+                        "metadata": {
+                            "style": style_name,
+                        },
+                    }
+                )
+
+            text_parts.append(text)
+
+        elif isinstance(item, Table):
+
+            table_number += 1
+
+            for row_number, row in enumerate(
+                item.rows,
+                start=1,
+            ):
+
+                cell_texts = [
+                    cell.text.strip()
+                    for cell in row.cells
+                ]
+
+                if not any(cell_texts):
+                    continue
+
+                row_text = " | ".join(cell_texts)
+
+                elements.append(
+                    {
+                        "type": "text",
+                        "level": None,
+                        "text": row_text,
+                        "metadata": {
+                            "type": "table_row",
+                            "table": table_number,
+                            "row": row_number,
+                        },
+                    }
+                )
+
+                text_parts.append(row_text)
 
     full_text = "\n".join(text_parts).strip()
 
     if not full_text:
-        raise ValueError("DOCX document is empty")
+        raise EmptyDocxError("DOCX document is empty")
 
     return [
         {
@@ -355,7 +399,7 @@ def merge_adjacent_headings(elements: list[dict]) -> list[dict]:
 
 
 def get_heading_level(line: dict, body_font_size: float) -> int | None:
-    
+
     if not is_heading(
         line,
         body_font_size,
