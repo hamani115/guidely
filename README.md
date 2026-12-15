@@ -731,7 +731,7 @@ Latency optimization and final warm-cache benchmarking remain future performance
 ```text
 Retrieval@3                 93.3%   PASS
 Top-1 passage accuracy      80.0%
-Source precision            80.0%   PREVIOUS BASELINE
+Source precision            80.0%   PASS
 Citation presence coverage 100.0%   PASS
 Correct-reference coverage          NOT FULLY VERIFIED
 Embedding cache hit rate   100.0%   PASS
