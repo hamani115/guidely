@@ -81,18 +81,32 @@ def save_uploaded_document(
 
         if extension == ".pdf":
             try:
-                pdf_document = pymupdf.open(temporary_path)
+                with pymupdf.open(temporary_path) as pdf_document:
 
-                page_count = pdf_document.page_count
+                    page_count = pdf_document.page_count
 
-                pdf_document.close()
+                    has_text = any(
+                        page.get_text("text").strip()
+                        for page in pdf_document
+                    )
 
             except Exception as error:
-                raise ValueError("The uploaded file is not " "a valid PDF") from error
+                raise ValueError(
+                    "The uploaded file is not a valid PDF"
+                ) from error
 
-            if page_count <= 0:
-                raise ValueError("The uploaded PDF contains " "no pages")
+            if page_count == 0:
+                raise ValueError(
+                    "The uploaded PDF contains no pages"
+                )
 
+            if not has_text:
+                raise ValueError(
+                    "The uploaded PDF contains no extractable text. "
+                    "Scanned or image-only PDFs require OCR, "
+                    "which is not currently supported."
+                )
+        
         elif extension == ".txt":
             try:
                 text = temporary_path.read_text(encoding="utf-8-sig")

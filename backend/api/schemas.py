@@ -74,3 +74,5 @@ class MetricsResponse(BaseModel):
     p95_latency_ms: float | None
 
     error_counts: dict[str, int]
+    total_operation_failures: int
+    operation_failure_counts: dict[str, int]

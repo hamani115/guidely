@@ -1,4 +1,5 @@
 import json
+import logging
 
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,7 +11,36 @@ METRICS_DIRECTORY = Path("data/metrics")
 
 QUERY_LOG_PATH = METRICS_DIRECTORY / "queries.jsonl"
 
+FAILURE_LOG_PATH = METRICS_DIRECTORY / "failures.jsonl"
+
+logger = logging.getLogger(__name__)
+
 _log_lock = Lock()
+
+
+def append_jsonl_record(
+    path: Path,
+    record: dict,
+) -> None:
+
+    try:
+        path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        with _log_lock:
+            with path.open(
+                "a",
+                encoding="utf-8",
+            ) as file:
+                file.write(json.dumps(record) + "\n")
+
+    except OSError:
+        logger.exception(
+            "Failed to write metrics record to %s",
+            path,
+        )
 
 
 def log_query_metric(
@@ -21,10 +51,6 @@ def log_query_metric(
     source_count: int = 0,
     error_type: str | None = None,
 ) -> None:
-    METRICS_DIRECTORY.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
 
     record = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -39,36 +65,68 @@ def log_query_metric(
         "error_type": error_type,
     }
 
-    with _log_lock:
-        with QUERY_LOG_PATH.open(
-            "a",
-            encoding="utf-8",
-        ) as file:
-            file.write(json.dumps(record) + "\n")
+    append_jsonl_record(
+        QUERY_LOG_PATH,
+        record,
+    )
 
 
-def load_query_metrics() -> list[dict]:
-    if not QUERY_LOG_PATH.exists():
+def log_operation_failure(
+    operation: str,
+    http_status: int,
+    error_type: str,
+) -> None:
+
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "operation": operation,
+        "http_status": http_status,
+        "error_type": error_type,
+    }
+
+    append_jsonl_record(
+        FAILURE_LOG_PATH,
+        record,
+    )
+
+
+def load_jsonl_records(path: Path) -> list[dict]:
+
+    if not path.exists():
         return []
 
     records = []
 
-    with QUERY_LOG_PATH.open(
-        "r",
-        encoding="utf-8",
-    ) as file:
-        for line in file:
-            line = line.strip()
+    with _log_lock:
+        with path.open(
+            "r",
+            encoding="utf-8",
+        ) as file:
 
-            if not line:
-                continue
+            for line in file:
+                line = line.strip()
 
-            try:
-                records.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
+                if not line:
+                    continue
+
+                try:
+                    record = json.loads(line)
+
+                    if isinstance(record, dict):
+                        records.append(record)
+
+                except json.JSONDecodeError:
+                    continue
 
     return records
+
+
+def load_query_metrics() -> list[dict]:
+    return load_jsonl_records(QUERY_LOG_PATH)
+
+
+def load_operation_failures() -> list[dict]:
+    return load_jsonl_records(FAILURE_LOG_PATH)
 
 
 def percentile(
@@ -92,6 +150,7 @@ def percentile(
 
 def get_metrics_summary() -> dict:
     records = load_query_metrics()
+    operation_failures = load_operation_failures()
 
     total_queries = len(records)
 
@@ -127,7 +186,17 @@ def get_metrics_summary() -> dict:
     error_counts = Counter(
         record["error_type"]
         for record in records
-        if (record["status"] == "error" and record.get("error_type"))
+        if (record["status"] in ("error", "no_results") and record.get("error_type"))
+    )
+
+    error_counts.update(
+        record["error_type"]
+        for record in operation_failures
+        if record.get("error_type")
+    )
+
+    operation_failure_counts = Counter(
+        record["operation"] for record in operation_failures if record.get("operation")
     )
 
     return {
@@ -153,4 +222,6 @@ def get_metrics_summary() -> dict:
             else None
         ),
         "error_counts": dict(error_counts),
+        "total_operation_failures": len(operation_failures),
+        "operation_failure_counts": dict(operation_failure_counts),
     }

@@ -18,6 +18,9 @@ LLM_MODEL_NAME = os.getenv(
     "qwen2.5:3b-instruct",
 )
 
+LLM_TIMEOUT_SECONDS = float(
+    os.getenv("LLM_TIMEOUT_SECONDS", "120")
+)
 
 CHUNK_MAX_TOKENS = int(
     os.getenv(

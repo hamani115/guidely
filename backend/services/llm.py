@@ -1,6 +1,17 @@
-from ollama import chat
+from ollama import Client
+from httpx import Timeout
 
-from config import LLM_MODEL_NAME
+from config import (
+    LLM_MODEL_NAME,
+    LLM_TIMEOUT_SECONDS,
+)
+
+ollama_client = Client(
+    timeout=Timeout(
+        LLM_TIMEOUT_SECONDS,
+        connect=5.0,
+    ),
+)
 
 SYSTEM_PROMPT = """
 You are Guidely, an internal knowledge assistant.
@@ -91,7 +102,7 @@ Do not include information from a different section merely
 because it is related.
 """
 
-    response = chat(
+    response = ollama_client.chat(
         model=LLM_MODEL_NAME,
         messages=[
             {
@@ -149,7 +160,7 @@ def repair_answer_citations(
     Return only the corrected answer.
     """
 
-    response = chat(
+    response = ollama_client.chat(
         model=LLM_MODEL_NAME,
         messages=[
             {

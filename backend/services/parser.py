@@ -88,6 +88,11 @@ def extract_pdf_pages(pdf_path: Path) -> list[dict]:
             }
         )
 
+    if not all_lines:
+        raise ValueError(
+            "The PDF contains no extractable text."
+        )
+
     body_font_size = detect_body_font_size(all_lines)
 
     pages = []

@@ -31,6 +31,10 @@ FAISS_INDEX_PATH = INDEX_DIRECTORY / "guidely.index"
 
 METADATA_PATH = INDEX_DIRECTORY / "metadata.json"
 
+class NoDocumentsError(RuntimeError):
+    """Raised when no supported documents are available for indexing"""
+
+    pass
 
 def build_index(verbose: bool = True) -> dict:
     def log(message: str = ""):
@@ -44,7 +48,9 @@ def build_index(verbose: bool = True) -> dict:
     )
 
     if not document_files:
-        raise RuntimeError("No supported documents found in " f"{DOCUMENTS_DIRECTORY}")
+        raise NoDocumentsError(
+            f"No supported documents found in {DOCUMENTS_DIRECTORY}"
+        )
 
     manifest = load_manifest()
 

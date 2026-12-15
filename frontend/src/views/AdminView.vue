@@ -148,7 +148,7 @@
         <div>
           <h3>Query Metrics</h3>
 
-          <p>Performance and error statistics recorded by Guidely</p>
+          <p>Performance and error statistics recorded</p>
         </div>
 
         <button type="button" :disabled="loadingMetrics" @click="loadMetrics">
@@ -174,7 +174,7 @@
         </div>
 
         <div>
-          <span>Failed</span>
+          <span>Failed queries</span>
           <strong>
             {{ metrics.failed_queries }}
           </strong>
@@ -202,8 +202,38 @@
         </div>
       </div>
 
+      <div v-if="metrics" class="error-summary">
+        <h4>Administrative Failure Counts</h4>
+
+        <div class="error-count-row">
+          <span>Total operation failures</span>
+
+          <strong>
+            {{ metrics.total_operation_failures }}
+          </strong>
+        </div>
+
+        <div
+          v-for="(count, operation) in metrics.operation_failure_counts"
+          :key="operation"
+          class="error-count-row"
+        >
+          <span>
+            {{ operation.replaceAll('_', ' ') }}
+          </span>
+
+          <strong>
+            {{ count }}
+          </strong>
+        </div>
+
+        <p v-if="!metrics.total_operation_failures" class="section-description">
+          No administrative failures recorded
+        </p>
+      </div>
+
       <div v-if="metrics && Object.keys(metrics.error_counts).length" class="error-summary">
-        <h4>Error Counts</h4>
+        <h4>All Error Counts</h4>
 
         <div v-for="(count, type) in metrics.error_counts" :key="type" class="error-count-row">
           <span>

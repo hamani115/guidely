@@ -1,4 +1,5 @@
 import logging
+from httpx import TimeoutException
 from time import perf_counter
 
 from fastapi import (
@@ -24,10 +25,16 @@ from services.documents import (
     list_documents,
     save_uploaded_document,
 )
-from services.indexing import build_index
+
+from services.indexing import (
+    build_index,
+    NoDocumentsError,
+)
+
 from services.metrics import (
     get_metrics_summary,
     log_query_metric,
+    log_operation_failure,
 )
 
 logger = logging.getLogger(__name__)
@@ -77,22 +84,6 @@ def ask_question(
             k=request.k,
         )
 
-        latency_ms = (perf_counter() - start_time) * 1000
-
-        source_count = len(result["sources"])
-
-        status = "success" if source_count > 0 else "no_results"
-
-        log_query_metric(
-            latency_ms=latency_ms,
-            status=status,
-            http_status=200,
-            k=request.k,
-            source_count=source_count,
-        )
-
-        return result
-
     except FileNotFoundError as error:
         latency_ms = (perf_counter() - start_time) * 1000
 
@@ -112,6 +103,27 @@ def ask_question(
             detail=(
                 "The document index is not available. "
                 "Please index the documents first."
+            ),
+        )
+    except TimeoutException:
+
+        latency_ms = (perf_counter() - start_time) * 1000
+
+        log_query_metric(
+            latency_ms=latency_ms,
+            status="error",
+            http_status=504,
+            k=request.k,
+            source_count=0,
+            error_type="model_timeout",
+        )
+
+        logger.exception("Ollama request timed out")
+
+        raise HTTPException(
+            status_code=504,
+            detail=(
+                "The language model took too long to respond. " "Please try again."
             ),
         )
 
@@ -134,18 +146,64 @@ def ask_question(
             detail=("Guidely could not complete " "the request."),
         )
 
+    latency_ms = (perf_counter() - start_time) * 1000
+
+    source_count = len(result["sources"])
+
+    if source_count == 0:
+
+        log_query_metric(
+            latency_ms=latency_ms,
+            status="no_results",
+            http_status=404,
+            k=request.k,
+            source_count=0,
+            error_type="no_results",
+        )
+
+        raise HTTPException(
+            status_code=404,
+            detail=("No relevant information was found " "in the indexed documents."),
+        )
+
+    log_query_metric(
+        latency_ms=latency_ms,
+        status="success",
+        http_status=200,
+        k=request.k,
+        source_count=source_count,
+    )
+
+    return result
+
 
 @router.get(
     "/documents",
     response_model=DocumentListResponse,
 )
 def get_documents():
-    documents = list_documents()
+    try:
+        documents = list_documents()
 
-    return {
-        "documents": documents,
-        "count": len(documents),
-    }
+        return {
+            "documents": documents,
+            "count": len(documents),
+        }
+
+    except Exception:
+
+        log_operation_failure(
+            operation="list_documents",
+            http_status=500,
+            error_type="list_documents_failed",
+        )
+
+        logger.exception("Failed to list documents")
+
+        raise HTTPException(
+            status_code=500,
+            detail="The documents could not be listed.",
+        )
 
 
 @router.post(
@@ -156,10 +214,18 @@ def get_documents():
 def upload_document(
     file: UploadFile = File(...),
 ):
+
     if not file.filename:
+
+        log_operation_failure(
+            operation="upload",
+            http_status=400,
+            error_type="missing_filename",
+        )
+
         raise HTTPException(
             status_code=400,
-            detail=("Uploaded file must " "have a filename"),
+            detail="Uploaded file must have a filename",
         )
 
     try:
@@ -169,23 +235,44 @@ def upload_document(
         )
 
     except FileExistsError as error:
+
+        log_operation_failure(
+            operation="upload",
+            http_status=409,
+            error_type="duplicate_document",
+        )
+
         raise HTTPException(
             status_code=409,
             detail=str(error),
         )
 
     except ValueError as error:
+
+        log_operation_failure(
+            operation="upload",
+            http_status=400,
+            error_type="invalid_document",
+        )
+
         raise HTTPException(
             status_code=400,
             detail=str(error),
         )
 
     except Exception:
+
+        log_operation_failure(
+            operation="upload",
+            http_status=500,
+            error_type="upload_failed",
+        )
+
         logger.exception("Failed to upload document")
 
         raise HTTPException(
             status_code=500,
-            detail=("The document could not " "be uploaded."),
+            detail="The document could not be uploaded.",
         )
 
     return {
@@ -204,18 +291,32 @@ def reindex_documents():
 
         return result
 
-    except RuntimeError as error:
+    except NoDocumentsError as error:
+
+        log_operation_failure(
+            operation="reindex",
+            http_status=400,
+            error_type="reindex_rejected",
+        )
+
         raise HTTPException(
             status_code=400,
             detail=str(error),
         )
 
     except Exception:
+
+        log_operation_failure(
+            operation="reindex",
+            http_status=500,
+            error_type="reindex_failed",
+        )
+
         logger.exception("Failed to rebuild document index")
 
         raise HTTPException(
             status_code=500,
-            detail=("The document index could " "not be rebuilt."),
+            detail="The document index could not be rebuilt.",
         )
 
 
@@ -230,23 +331,44 @@ def remove_document(
         result = delete_document(filename)
 
     except FileNotFoundError as error:
+
+        log_operation_failure(
+            operation="delete",
+            http_status=404,
+            error_type="document_not_found",
+        )
+
         raise HTTPException(
             status_code=404,
             detail=str(error),
         )
 
     except ValueError as error:
+
+        log_operation_failure(
+            operation="delete",
+            http_status=400,
+            error_type="invalid_filename",
+        )
+
         raise HTTPException(
             status_code=400,
             detail=str(error),
         )
 
     except Exception:
+
+        log_operation_failure(
+            operation="delete",
+            http_status=500,
+            error_type="delete_failed",
+        )
+
         logger.exception("Failed to delete document")
 
         raise HTTPException(
             status_code=500,
-            detail=("The document could not " "be deleted."),
+            detail="The document could not be deleted.",
         )
 
     return {
@@ -260,4 +382,20 @@ def remove_document(
     response_model=MetricsResponse,
 )
 def get_metrics():
-    return get_metrics_summary()
+    try:
+        return get_metrics_summary()
+
+    except Exception:
+
+        log_operation_failure(
+            operation="metrics",
+            http_status=500,
+            error_type="metrics_read_failed",
+        )
+
+        logger.exception("Failed to retrieve metrics")
+
+        raise HTTPException(
+            status_code=500,
+            detail="The application metrics could not be retrieved.",
+        )
