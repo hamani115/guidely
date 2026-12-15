@@ -1,6 +1,6 @@
 # Guidely
 
-Guidely is a local internal knowledge assistant that uses Retrieval-Augmented Generation (RAG) to answer questions from a collection of PDF documents.
+Guidely is a local internal knowledge assistant that uses Retrieval-Augmented Generation (RAG) to answer questions from a collection of PDF, TXT, and DOCX documents.
 
 The system parses and chunks documents, generates embeddings, stores them in a FAISS vector index, retrieves relevant passages for a user question, and uses a local Qwen model through Ollama to generate a grounded answer with source citations.
 
@@ -10,7 +10,7 @@ Guidely also provides an Admin interface for uploading, deleting, and re-indexin
 
 ## Features
 
-- Question answering over indexed PDF documents
+- Question answering over indexed PDF, TXT, and DOCX documents
 - Structure-aware PDF parsing and chunking
 - Heading hierarchy preservation
 - Sentence Transformer embeddings
@@ -44,6 +44,8 @@ Guidely also provides an Admin interface for uploading, deleting, and re-indexin
 - FastAPI
 - Uvicorn
 - PyMuPDF
+- python-docx
+- HTTPX
 - Sentence Transformers
 - FAISS
 - NumPy
@@ -69,7 +71,7 @@ The embedding model produces 384-dimensional vectors.
 
 ## Sample Dataset
 
-Guidely currently uses five University of Bahrain postgraduate-program PDF documents located in:
+Guidely's core evaluation dataset consists of five University of Bahrain postgraduate-program PDF documents located in:
 
 ```text
 backend/data/sample-docs/
@@ -146,7 +148,7 @@ guidely/
 └── README.md
 ```
 
-Generated vector indexes, runtime metrics, virtual environments, and local `.env` files are excluded from Git.
+Generated vector indexes, embedding caches, runtime metrics, virtual environments, and local `.env` files are excluded from Git.
 
 ---
 
@@ -157,9 +159,9 @@ Generated vector indexes, runtime metrics, virtual environments, and local `.env
 The indexing pipeline is:
 
 ```text
-PDF documents
+PDF, TXT, and DOCX documents
      ↓
-PyMuPDF parser
+Format-specific parser
      ↓
 document structure detection
      ↓
@@ -186,7 +188,7 @@ Master of Science in Cybersecurity Program
 Program Objectives
 ```
 
-Chunks are approximately limited by the configured token size while keeping section context.
+Chunks are limited by the configured tokenizer-based size while preserving section context. Enriched embedding inputs are validated against the embedding model's 256-token limit.
 
 The current default configuration is:
 
@@ -214,7 +216,7 @@ New embeddings generated:     0
 Embedding cache hit rate:     100%
 ```
 
-Changing, adding, or removing a document causes only the necessary embeddings to be regenerated.
+During re-indexing, new or changed documents require new embeddings; removed documents are excluded from the rebuilt index, while unchanged documents reuse cached embeddings.
 
 ---
 
@@ -339,7 +341,8 @@ CONTEXT_TOKENS=40
 MIN_RELEVANCE_SCORE=0.35
 MIN_ANSWER_REFERENCE_COVERAGE=0.90
 
-CACHE_VERSION=2
+CACHE_VERSION=3
+LLM_TIMEOUT_SECONDS=120
 ```
 
 `.env` is local configuration and is ignored by Git.
@@ -374,7 +377,7 @@ Verify that the Ollama service is running before starting Guidely.
 
 # Building the Document Index
 
-Place PDF files inside:
+Place PDF, TXT, or DOCX files inside:
 
 ```text
 backend/data/sample-docs/
@@ -463,8 +466,9 @@ The Search page allows the user to:
 The Admin page allows the user to:
 
 - view indexed source documents
-- upload PDF documents
+- upload PDF, TXT, and DOCX documents
 - delete documents
+- replace documents by deleting and uploading a revised version
 - rebuild the vector index
 - see when re-indexing is required
 - inspect query and error metrics
@@ -482,12 +486,12 @@ GET    /api/health               Health check
 POST   /api/ask                  Ask Guidely a question
 
 GET    /api/documents            List documents
-POST   /api/documents/upload     Upload PDF
-DELETE /api/documents/{filename} Delete PDF
+POST   /api/documents/upload     Upload document
+DELETE /api/documents/{filename} Delete document
 
 POST   /api/reindex              Rebuild the document index
 
-GET    /api/metrics              Query performance/error metrics
+GET    /api/metrics              Application performance/error metrics
 ```
 
 ---
@@ -516,15 +520,36 @@ Unavailable Ollama service
 → underlying ConnectionError logged
 
 Unrelated question
-→ HTTP 200
+→ HTTP 404
 → no relevant information response
 → no LLM generation performed
+
+Language model timeout
+→ HTTP 504
+→ friendly timeout message
+
+Duplicate document
+→ HTTP 409
+
+Nonexistent document deletion
+→ HTTP 404
+
+Re-indexing without documents
+→ HTTP 400
+
+Unexpected indexing failure
+→ HTTP 500
+
+Blank or image-only PDF
+→ HTTP 400
+→ clear explanation that OCR is not supported
 ```
 
 Runtime failures are recorded in:
 
 ```text
 backend/data/metrics/queries.jsonl
+backend/data/metrics/failures.jsonl
 ```
 
 The metrics log is generated locally and is not committed to Git.
@@ -625,17 +650,7 @@ After citation enforcement and citation repair:
 24/24 = 100.0%
 ```
 
-Target:
-
-```text
->= 90%
-```
-
-Result:
-
-```text
-PASS
-```
+This result measures citation presence, not the assignment's manually validated correct-reference coverage target of 90%. Correct-reference coverage requires further evaluation.
 
 This automated metric verifies citation presence and citation-number validity. It does not independently prove semantic support for every individual claim.
 
@@ -687,13 +702,18 @@ no-result queries
 median latency
 P95 latency
 error counts
+total administrative failures
+administrative failure counts by operation
 ```
 
-During development, one complete RAG request measured approximately:
+The latest recorded successful-query latency statistics are:
 
 ```text
-33.52 seconds
+Median: 17.24 seconds
+P95:    63.56 seconds
 ```
+
+These are historical development measurements, not a controlled warm-cache benchmark.
 
 This does not currently meet the desired final performance target:
 
@@ -711,8 +731,9 @@ Latency optimization and final warm-cache benchmarking remain future performance
 ```text
 Retrieval@3                 93.3%   PASS
 Top-1 passage accuracy      80.0%
-Source precision            80.0%   PASS
-Answer-reference coverage  100.0%   PASS
+Source precision            80.0%   PREVIOUS BASELINE
+Citation presence coverage 100.0%   PASS
+Correct-reference coverage          NOT FULLY VERIFIED
 Embedding cache hit rate   100.0%   PASS
 
 Failure handling:
@@ -724,3 +745,55 @@ No relevant results          PASS
 
 Latency target               NOT YET MET
 ```
+
+
+---
+
+## Regression Tests
+
+Run from the backend directory:
+
+```bash
+python -m scripts.test_document_formats
+python -m scripts.test_api_failures
+```
+
+Measured results:
+
+| Test suite | Passed |
+|---|---:|
+| Document-format regression tests | 14/14 |
+| API failure regression tests | 10/10 |
+| Additional API validation checks | 11/11 |
+
+Tests use temporary directories to avoid modifying the existing
+document collection and runtime metrics. Some API failures are
+simulated using mocking. Actual HTTP timeout enforcement was also
+tested separately.
+
+## Latest Document Cache Validation
+
+An unchanged indexing run over the expanded eight-document dataset
+produced:
+
+- Total chunks: 1,007
+- Cached embeddings reused: 1,007
+- New document embeddings: 0
+- Cache hit rate: 100%
+
+Question embeddings are generated during retrieval, while document
+embeddings are generated during indexing when necessary.
+
+## Known Limitations
+
+- Scanned and image-only PDFs require OCR, which is not implemented.
+- Strict OOXML DOCX files may need to be converted to standard
+  Transitional DOCX format before uploading.
+- Document editing is performed by deleting the old version,
+  uploading the revised document, and re-indexing.
+- Valid citation numbers do not guarantee that the cited passages
+  semantically support the generated answer.
+- Correct-reference coverage and current source precision require
+  further manual evaluation.
+- Current latency exceeds the target. Profiling, optimization, and
+  controlled warm-cache benchmarking remain pending.
